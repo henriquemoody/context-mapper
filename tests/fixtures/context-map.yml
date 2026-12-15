@@ -1,8 +1,6 @@
 # Source of truth for the context map.
 #
-# Three kinds of thing, in three sections:
-# - `types` is the role vocabulary of the model: a domain or bounded context
-#   has one, and it colors the box.
+# Two kinds of thing, in two sections (plus the optional `attributes`):
 # - `clusters` names a set of domains or contexts treated together; its members
 #   point at it with `cluster:`.
 # - `context-map` maps each id to what it is, so nothing can be described
@@ -55,12 +53,11 @@
 # A dependency can point at a domain when we don't know yet which of its
 # contexts is involved. Move it to the right context once we know.
 #
+# Every domain and bounded context has a `type`: core, supporting or generic.
+# They are built in, so there is nothing to declare here; the style file can
+# override their colors.
+#
 # How it looks (colors, layout, views) lives in context-map.style.yml.
-
-types:
-  core:       { name: Core }
-  supporting: { name: Supporting }
-  generic:    { name: Generic }
 
 # A cluster: its members point at it with `cluster:`.
 clusters:

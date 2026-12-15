@@ -15,8 +15,6 @@ from context_mapper import build
 from context_mapper import serve as serve_module
 
 MODEL = """\
-types:
-  core: { name: Core }
 context-map:
   payments:
     name: Payments

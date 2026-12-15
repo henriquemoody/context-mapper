@@ -6,17 +6,20 @@ Two levels:
 - domain: nodes are domains. Edges are lifted from contexts to their domains,
   merged, and edges inside a domain are dropped.
 
-Three kinds of thing, in three sections: `types` is the role vocabulary of the
-model (a domain or bounded context has one, and it colors the box), `clusters`
-names a set of domains or contexts treated together (members point at one with
-`cluster:`), and `context-map` maps each id to what it is. An optional
-`attributes` section declares the attributes any entry can set, typed and
-checked by the build. A cluster holds members; a domain holds bounded
-contexts; neither can be depended on or hold the other's children. How anything
-first renders comes from `defaultDisplay` in the style file: a domain or a
-cluster can be expanded, collapsed, contents or hidden; a bounded context — a
-domain no context points at is one too — is one box with nothing inside, so it
-can only be expanded or hidden. No type name is special.
+Two kinds of thing, in two sections: `clusters` names a set of domains or
+contexts treated together (members point at one with `cluster:`), and
+`context-map` maps each id to what it is. An optional `attributes` section
+declares the attributes any entry can set, typed and checked by the build. A
+cluster holds members; a domain holds bounded contexts; neither can be depended
+on or hold the other's children. How anything first renders comes from
+`defaultDisplay` in the style file: a domain or a cluster can be expanded,
+collapsed, contents or hidden; a bounded context — a domain no context points
+at is one too — is one box with nothing inside, so it can only be expanded or
+hidden.
+
+The types, `core`, `supporting` and `generic`, are built in: a domain or bounded
+context has one, and it colors the box. A model doesn't declare them, and the
+style file's `types` section only overrides their box style.
 
 A bounded context can also list its `aggregates`: names only, with a root, the
 entities and value objects it holds, and the aggregates it references. They are
@@ -46,6 +49,16 @@ DISPLAY_STATES = ("expanded", "collapsed", "contents", "hidden")
 # too. It is a single box with nothing inside, so there is nothing to collapse
 # and no contents to show: expanded draws the box, hidden doesn't.
 BOX_DISPLAY_STATES = ("expanded", "hidden")
+
+# The types a domain or bounded context can have, in the order they are listed
+# and grouped. They are part of general context maps, so the library holds them:
+# a model doesn't declare them, and the style file's `types` section overrides
+# these colors, key by key.
+BUILTIN_TYPES = {
+    "core": {"name": "Core", "fill": "#dedaff", "stroke": "#6631d7"},
+    "supporting": {"name": "Supporting", "fill": "#c6dcff", "stroke": "#305bab"},
+    "generic": {"name": "Generic", "fill": "#adf0c7", "stroke": "#067429"},
+}
 
 # What a style fills in when the entry doesn't say: readable text on a light box.
 TEXT_DEFAULTS = {"color": "#1a1a1a"}
@@ -671,29 +684,26 @@ def normalize(model, styles=None):
     domains, contexts, pending, pending_violations, pending_symmetric = [], [], [], [], []
     model = model or {}
 
-    for section in ("types", "context-map"):
-        if not model.get(section):
-            errors.append(f"context-map.yml: `{section}` is missing or empty")
+    if "types" in model:
+        errors.append("context-map.yml: `types` is built in (core, supporting, generic); remove this section. "
+                      "Colors can be set in context-map.style.yml")
+    if not model.get("context-map"):
+        errors.append("context-map.yml: `context-map` is missing or empty")
     if errors:
         return ({"types": {}, "clusters": [], "domains": [], "contexts": [], "edges": [], "violations": [],
                  "symmetric": [], "attributes": {}}, errors)
 
     types = {}
-    for type_id, type_entry in model["types"].items():
-        if not isinstance(type_entry, dict):
-            errors.append(f"context-map.yml: types.{type_id}: needs a map with `name`")
-            continue
-        for key in type_entry:
-            if key != "name":
-                errors.append(f"context-map.yml: types.{type_id}.{key}: unknown option. Known: name")
+    for type_id, builtin in BUILTIN_TYPES.items():
         style = type_styles.get(type_id) or {}
-        mermaid_style = box_style("types", type_id, style, TEXT_DEFAULTS, ("fill", "stroke"), errors)
-        if mermaid_style is None:
-            errors.append(f"context-map.style.yml: types.{type_id} needs `fill` and `stroke`")
-        types[type_id] = {**type_entry, **style, "mermaid_style": mermaid_style}
+        box_style("types", type_id, style, TEXT_DEFAULTS, (), errors)    # checks the override
+        merged = {**builtin, **style}
+        attrs = {key: value for key, value in merged.items() if key in BOX_STYLE_KEYS}
+        types[type_id] = {**merged, "mermaid_style": classdef(attrs, TEXT_DEFAULTS)}
     for type_id in type_styles:
-        if type_id not in model["types"]:
-            errors.append(f"context-map.style.yml: types.{type_id}: unknown type, it is not in context-map.yml")
+        if type_id not in BUILTIN_TYPES:
+            errors.append(f"context-map.style.yml: types.{type_id}: not a built-in type. "
+                          f"Known: {', '.join(BUILTIN_TYPES)}")
 
     # Attributes: what an entry may set, declared once for the whole model.
     # The build checks every value against these, so an attribute nobody
@@ -809,7 +819,8 @@ def normalize(model, styles=None):
             if entry.get("type") is None:
                 errors.append(f"context-map.{entry_id}: needs a type")
             elif entry.get("type") not in types:
-                errors.append(f"context-map.{entry_id}: unknown type '{entry.get('type')}'")
+                errors.append(f"context-map.{entry_id}: unknown type '{entry.get('type')}'. "
+                              f"Known: {', '.join(types)}")
             raw_domains.append((entry_id, entry))
 
     for domain_id, domain in raw_domains:
@@ -828,7 +839,7 @@ def normalize(model, styles=None):
                 continue
             context_name, context_type = context.get("name"), context.get("type", domain_type)
             if context_type not in types:
-                errors.append(f"context '{context_id}': unknown type '{context_type}'")
+                errors.append(f"context '{context_id}': unknown type '{context_type}'. Known: {', '.join(types)}")
             context_style = entry_styles.get(context_id) or {}
             context_mermaid_style = box_style("context-map", context_id, context_style, TEXT_DEFAULTS, (), errors,
                                               allowed=BOX_STYLE_KEYS | {"defaultDisplay"},

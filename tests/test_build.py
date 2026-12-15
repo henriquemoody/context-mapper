@@ -29,8 +29,6 @@ def example_style_with_mermaid(tmp_path, **options):
 
 
 CYCLE_MODEL = """\
-types:
-  core: { name: Core }
 context-map:
   alpha:
     name: Alpha
@@ -160,6 +158,25 @@ def test_load_warns_when_the_domains_depend_on_each_other(tmp_path, capsys):
     assert "domains depend on each other" in capsys.readouterr().err
 
 
+def test_load_refuses_a_types_section_in_the_model(tmp_path, capsys):
+    model = tmp_path / "model.yml"
+    model.write_text("types:\n  core: { name: Core }\n" + CYCLE_MODEL)
+    with pytest.raises(SystemExit):
+        build.load(model, EXAMPLE_STYLE)
+    err = capsys.readouterr().err
+    assert "`types` is built in (core, supporting, generic); remove this section" in err
+    assert "unknown section" not in err
+
+
+def test_load_accepts_a_types_section_in_the_style(tmp_path):
+    """`types` stays a style section: it overrides the colors of the built-in types."""
+    style = tmp_path / "style.yml"
+    style.write_text('types:\n  core: { stroke: "#222222" }\n')
+    data, _, _ = build.load(EXAMPLE_MODEL, style)
+    assert data["types"]["core"]["fill"] == "#dedaff"
+    assert data["types"]["core"]["stroke"] == "#222222"
+
+
 def test_load_refuses_an_unknown_section(tmp_path, capsys):
     style = tmp_path / "style.yml"
     style.write_text("groups:\n  one:\n    name: One\n")
@@ -199,8 +216,6 @@ def test_main_builds_the_site(tmp_path, capsys):
 
 
 HYPHEN_MODEL = """\
-types:
-  core: { name: Core }
 context-map:
   audit-log:
     name: Audit Log
@@ -294,8 +309,6 @@ def test_main_puts_the_attributes_in_the_page(tmp_path):
 
 
 DATE_MODEL = """\
-types:
-  core: { name: Core }
 attributes:
   metadata: { type: any }
 context-map:

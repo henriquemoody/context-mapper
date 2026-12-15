@@ -929,7 +929,6 @@ def test_build_writes_the_partners_into_the_page_and_the_markdown(tmp_path, exam
 def _hub_data():
     """`hub` is used by the whole of `web`; `web_ui` has a user in `ops`, which holds two contexts."""
     data, errors = graph.normalize({
-        "types": {"core": {"name": "Core"}},
         "context-map": {
             "hub": {"name": "Hub", "type": "core", "downstreams": {"web": "All of Web uses it."}},
             "web": {"name": "Web", "type": "core"},
@@ -1050,7 +1049,6 @@ def test_render_leaves_a_hidden_context_out_of_a_collapsed_label(example_data, e
 
 
 HIDDEN_MODEL = {
-    "types": {"core": {"name": "Core"}},
     "context-map": {
         "dom": {"name": "Dom", "type": "core"},
         "shy": {"name": "Shy", "domain": "dom", "type": "core"},
@@ -1413,7 +1411,6 @@ def test_render_draws_a_dependency_on_the_reference_that_covers_it(example_data,
 def covering_model(references, **dependency):
     """Alpha's aggregate `One` references what `references` says in Beta, which Alpha depends on."""
     return {
-        "types": {"core": {"name": "Core"}},
         "context-map": {
             "alpha": {"name": "Alpha", "type": "core", "aggregates": {
                 "One": {"references": references[0]}, "Two": {"references": references[1]}}},

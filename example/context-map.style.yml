@@ -3,13 +3,17 @@
 # Output: public/index.html, public/mermaid/*.html and public/markdown/*.md.
 # Unknown keys fail the build.
 
-# How the map looks. The sections mirror context-map.yml — `types`, `clusters`,
-# `context-map` — keyed by the same ids. The keys are Mermaid's own classDef
-# attributes (fill, stroke, stroke-width, ...), plus `defaultDisplay` on any
-# entry, saying how it first renders: expanded, collapsed, contents or hidden
-# for a domain or a cluster; a bounded context — one box with nothing inside —
-# only expanded or hidden. The build checks them all, so a typo fails the
-# build instead of drawing nothing.
+# How the map looks. The sections mirror context-map.yml — `clusters` and
+# `context-map` — keyed by the same ids, plus `types`: core, supporting and
+# generic are built in, and this optional section overrides their colors. The
+# keys are Mermaid's own classDef attributes (fill, stroke, stroke-width, ...),
+# plus `defaultDisplay` on any entry, saying how it first renders: expanded,
+# collapsed, contents or hidden for a domain or a cluster; a bounded context —
+# one box with nothing inside — only expanded or hidden. The build checks them
+# all, so a typo fails the build instead of drawing nothing.
+
+# Optional: these are the built-in colors, written out. Leave a type out, or a
+# key out of one, to keep the default.
 types:
   core:       { fill: "#dedaff", stroke: "#6631d7" }
   supporting: { fill: "#c6dcff", stroke: "#305bab" }

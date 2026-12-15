@@ -40,11 +40,6 @@ While you write the model, `context-mapper serve --watch` serves the site at `ht
 ## The model
 
 ```yaml
-types:
-  core:       { name: Core }                     # the colors live in context-map.style.yml
-  supporting: { name: Supporting }
-  generic:    { name: Generic }
-
 clusters:                                         # a set of domains or contexts treated together
   foundations: { name: Shared Foundations }
 
@@ -73,7 +68,9 @@ context-map:                                      # every id is a key, exactly o
     type: supporting                              # a context can override its domain's type
 ```
 
-Three kinds of thing, in three sections. `types` is the role vocabulary of the model: a domain or bounded context has one. `clusters` names a set of domains or contexts treated together; members join with `cluster:`, and nothing can depend on a cluster. In `context-map`, an entry with a `domain:` key is a bounded context, and any other entry is a domain — one no context points at is a single bounded context. How anything first renders comes from `defaultDisplay` in the style file: a domain or a cluster takes `expanded` (the box and what it holds), `collapsed` (the box alone), `contents` (what it holds, no box), or `hidden` (neither). A bounded context — one box with nothing inside, and a domain no context points at is one too — takes only `expanded` or `hidden`; writing `collapsed` or `contents` for one fails the build, saying why.
+Two kinds of thing, in two sections. `clusters` names a set of domains or contexts treated together; members join with `cluster:`, and nothing can depend on a cluster. In `context-map`, an entry with a `domain:` key is a bounded context, and any other entry is a domain — one no context points at is a single bounded context. How anything first renders comes from `defaultDisplay` in the style file: a domain or a cluster takes `expanded` (the box and what it holds), `collapsed` (the box alone), `contents` (what it holds, no box), or `hidden` (neither). A bounded context — one box with nothing inside, and a domain no context points at is one too — takes only `expanded` or `hidden`; writing `collapsed` or `contents` for one fails the build, saying why.
+
+A domain or bounded context has a `type`: `core`, `supporting` or `generic`. They are the same for every context map, so they are built in — the model doesn't declare them, and a `types` section in `context-map.yml` fails the build. Any other `type` fails the build too. Each has default colors; the style file's `types` section can change them (see Customize diagrams).
 
 Every entry can carry a `description`: the interactive page shows it as a tooltip when you hover over its box, and the item's page shows it under the title.
 
@@ -343,11 +340,11 @@ The Python tests run with `pytest` from the checkout. The page's script has a Ja
 
 ## Customize the diagrams
 
-`context-map.style.yml` holds all of it. Its sections mirror the model's — `types`, `clusters`, `context-map` — keyed by the same ids, and take Mermaid's own classDef attributes as keys (`fill`, `stroke`, `stroke-width`, ...), so what you write is what Mermaid draws: a domain's entry styles the box around its bounded contexts, a bounded context's entry styles its own box. Any entry also takes `defaultDisplay`, saying how it first renders — a bounded context hidden that way is hidden like `hide` hides it, everywhere except its own page. The build fails if one points at an id that doesn't exist, on an attribute Mermaid doesn't know, or on a type without `fill` and `stroke`.
+`context-map.style.yml` holds all of it. Its sections mirror the model's — `clusters`, `context-map` — keyed by the same ids, plus an optional `types`, which overrides the colors of the built-in types, and take Mermaid's own classDef attributes as keys (`fill`, `stroke`, `stroke-width`, ...), so what you write is what Mermaid draws: a domain's entry styles the box around its bounded contexts, a bounded context's entry styles its own box. Any entry also takes `defaultDisplay`, saying how it first renders — a bounded context hidden that way is hidden like `hide` hides it, everywhere except its own page. The build fails if one points at an id that doesn't exist, on an attribute Mermaid doesn't know, or on a type that isn't built in (`core`, `supporting`, `generic`).
 
 ```yaml
 types:
-  core: { fill: "#dedaff", stroke: "#6631d7" }                       # types need fill and stroke
+  core: { fill: "#dedaff", stroke: "#6631d7" }                       # optional: a built-in type has these colors already; any key you write wins
 
 clusters:
   foundations: { fill: "#eaf9ef", stroke: "#067429", stroke-dasharray: "4 3", defaultDisplay: collapsed }

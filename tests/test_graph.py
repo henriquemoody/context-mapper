@@ -5,13 +5,12 @@ import pytest
 
 from context_mapper import graph
 
-STYLE = {"types": {"core": {"fill": "#dedaff", "stroke": "#6631d7"}}}
+STYLE = {}
 
 
 def model(**context_map):
-    """A one-type model with the given context-map entries."""
+    """A model with the given context-map entries, `core` unless said otherwise."""
     return {
-        "types": {"core": {"name": "Core"}},
         "context-map": context_map or {"alpha": {"name": "Alpha", "type": "core"}},
     }
 
@@ -95,19 +94,71 @@ def test_normalize_carries_the_descriptions_through(example_data):
     assert contexts["browsing"]["description"] is None
 
 
-def test_normalize_accepts_the_current_names_only():
-    """`label` was the old name for a type's name; it is an unknown option now.
-    An attribute is declared in the `attributes` section, not on a type."""
-    errors = errors_of({
-        "types": {"core": {"name": "Core", "label": "Core"}},
-        "context-map": {"alpha": {"name": "Alpha", "type": "core"}},
-    })
-    assert any("types.core.label" in e and "unknown option" in e for e in errors), errors
-    errors = errors_of({
-        "types": {"core": {"name": "Core", "attributes": {"service": "x"}}},
-        "context-map": {"alpha": {"name": "Alpha", "type": "core"}},
-    })
-    assert any("types.core.attributes" in e and "unknown option" in e for e in errors), errors
+# --- normalize, types --------------------------------------------------------
+
+
+def test_normalize_builds_in_core_supporting_and_generic_in_that_order():
+    data, errors = graph.normalize(model(), {})
+    assert errors == []
+    assert list(data["types"]) == ["core", "supporting", "generic"]
+    assert [t["name"] for t in data["types"].values()] == ["Core", "Supporting", "Generic"]
+
+
+def test_normalize_gives_every_type_its_default_colors_without_a_style():
+    data, errors = graph.normalize(model(), None)
+    assert errors == []
+    assert data["types"]["core"]["fill"] == "#dedaff"
+    assert data["types"]["core"]["stroke"] == "#6631d7"
+    assert data["types"]["core"]["mermaid_style"] == "fill:#dedaff,stroke:#6631d7,color:#1a1a1a"
+    assert data["types"]["supporting"]["mermaid_style"] == "fill:#c6dcff,stroke:#305bab,color:#1a1a1a"
+    assert data["types"]["generic"]["mermaid_style"] == "fill:#adf0c7,stroke:#067429,color:#1a1a1a"
+
+
+def test_normalize_lets_the_style_override_the_colors_of_a_type():
+    data, errors = graph.normalize(model(), {"types": {"core": {"fill": "#111111", "stroke": "#222222"}}})
+    assert errors == []
+    assert data["types"]["core"]["fill"] == "#111111"
+    assert data["types"]["core"]["stroke"] == "#222222"
+    assert data["types"]["core"]["mermaid_style"] == "fill:#111111,stroke:#222222,color:#1a1a1a"
+    assert data["types"]["core"]["name"] == "Core"
+    assert data["types"]["supporting"]["fill"] == "#c6dcff"
+
+
+def test_normalize_keeps_the_default_fill_when_the_style_sets_only_the_stroke():
+    data, errors = graph.normalize(model(), {"types": {"core": {"stroke": "#222222"}}})
+    assert errors == []
+    assert data["types"]["core"]["fill"] == "#dedaff"
+    assert data["types"]["core"]["stroke"] == "#222222"
+    assert data["types"]["core"]["mermaid_style"] == "fill:#dedaff,stroke:#222222,color:#1a1a1a"
+
+
+def test_normalize_lets_the_style_add_other_box_attributes_to_a_type():
+    data, errors = graph.normalize(model(), {"types": {"core": {"stroke-width": "3px"}}})
+    assert errors == []
+    assert data["types"]["core"]["mermaid_style"] == "fill:#dedaff,stroke:#6631d7,stroke-width:3px,color:#1a1a1a"
+
+
+def test_normalize_checks_the_style_of_a_type_like_any_other_box_style():
+    errors = errors_of(model(), {"types": {"core": {"bogus": 1}}})
+    assert any("types.core.bogus: unknown option" in e for e in errors), errors
+
+
+def test_normalize_rejects_a_style_for_a_type_that_is_not_built_in():
+    errors = errors_of(model(), {"types": {"ghost": {"fill": "#fff", "stroke": "#000"}}})
+    assert errors == ["context-map.style.yml: types.ghost: not a built-in type. "
+                      "Known: core, supporting, generic"]
+
+
+def test_normalize_rejects_a_types_section_in_the_model():
+    for types in ({"core": {"name": "Core"}}, {}, None):
+        errors = errors_of({**model(), "types": types})
+        assert errors == ["context-map.yml: `types` is built in (core, supporting, generic); "
+                          "remove this section. Colors can be set in context-map.style.yml"]
+
+
+def test_normalize_rejects_a_type_that_is_not_built_in():
+    errors = errors_of(model(alpha={"name": "Alpha", "type": "bogus"}))
+    assert errors == ["context-map.alpha: unknown type 'bogus'. Known: core, supporting, generic"]
 
 
 # --- normalize, attributes ---------------------------------------------------
@@ -162,7 +213,6 @@ def test_normalize_attaches_the_attributes_of_a_cluster(tiny_model, tiny_style):
 
 def test_normalize_names_an_attribute_after_itself_when_no_name_is_given():
     data, errors = graph.normalize({
-        "types": {"core": {"name": "Core"}},
         "attributes": {"service": {"type": "text"}},
         "context-map": {"alpha": {"name": "Alpha", "type": "core"}},
     }, STYLE)
@@ -174,7 +224,6 @@ def test_normalize_coerces_the_values_of_an_attribute():
     """Everything an attribute holds is shown as text: a bool reads as true or
     false, a number as its digits, a date as its ISO form."""
     data, errors = graph.normalize({
-        "types": {"core": {"name": "Core"}},
         "attributes": {
             "flag": {"type": "text"},
             "count": {"type": "text"},
@@ -204,10 +253,9 @@ def test_normalize_coerces_the_values_of_an_attribute():
 
 
 def attributes_model(attributes, values):
-    """A one-type model declaring the given attributes, and one entry that
+    """A model declaring the given attributes, and one entry that
     sets the given values."""
     return {
-        "types": {"core": {"name": "Core"}},
         "attributes": attributes,
         "context-map": {"alpha": {"name": "Alpha", "type": "core", "attributes": values}},
     }
@@ -215,12 +263,7 @@ def attributes_model(attributes, values):
 
 @pytest.mark.parametrize("model, style, expected", [
     (
-        {"context-map": {"alpha": {"name": "Alpha", "type": "core"}}},
         {},
-        "`types` is missing or empty",
-    ),
-    (
-        {"types": {"core": {"name": "Core"}}},
         {},
         "`context-map` is missing or empty",
     ),
@@ -254,15 +297,6 @@ def attributes_model(attributes, values):
     ),
     (
         {
-            "types": {"core": {"name": "Core", "bogus": 1}},
-            "context-map": {"alpha": {"name": "Alpha", "type": "core"}},
-        },
-        STYLE,
-        "types.core.bogus: unknown option",
-    ),
-    (
-        {
-            "types": {"core": {"name": "Core"}},
             "clusters": {"grp": {"name": "Group", "bogus": 1}},
             "context-map": {"alpha": {"name": "Alpha", "type": "core"}},
         },
@@ -284,17 +318,11 @@ def attributes_model(attributes, values):
     ),
     (
         {
-            "types": {"core": {"name": "Core"}},
             "clusters": {"grp": {"name": "Group"}},
             "context-map": {"grp": {"name": "Group", "type": "core"}},
         },
         {**STYLE, "clusters": {"grp": {"fill": "#fff", "stroke": "#000"}}},
         "'grp' is also an entry in context-map",
-    ),
-    (
-        model(),
-        {**STYLE, "types": {**STYLE["types"], "ghost": {"fill": "#fff", "stroke": "#000"}}},
-        "types.ghost: unknown type",
     ),
     (
         model(),
@@ -308,7 +336,6 @@ def attributes_model(attributes, values):
     ),
     (
         {
-            "types": {"core": {"name": "Core"}},
             "clusters": {"grp": {"name": "Group"}},
             "context-map": {"alpha": {"name": "Alpha", "type": "core"}},
         },
@@ -439,7 +466,6 @@ def attributes_model(attributes, values):
     ),
     (
         {
-            "types": {"core": {"name": "Core"}},
             "attributes": {"service": {"type": "text"}},
             "clusters": {"grp": {"name": "Group", "attributes": {"ghost": "x"}}},
             "context-map": {"alpha": {"name": "Alpha", "type": "core", "cluster": "grp"}},
@@ -449,7 +475,6 @@ def attributes_model(attributes, values):
     ),
     (
         {
-            "types": {"core": {"name": "Core"}},
             "attributes": {"service": {"type": "text"}},
             "context-map": {"alpha": {"name": "Alpha", "type": "core", "customFields": {"service": "x"}}},
         },
@@ -459,7 +484,6 @@ def attributes_model(attributes, values):
     ),
     (
         {
-            "types": {"core": {"name": "Core"}},
             "attributes": {"service": {"type": "text"}},
             "context-map": {"alpha": {"name": "Alpha", "type": "core", "properties": {"service": "x"}}},
         },
@@ -469,7 +493,6 @@ def attributes_model(attributes, values):
     ),
     (
         {
-            "types": {"core": {"name": "Core"}},
             "attributes": {"service": {"type": "text"}},
             "context-map": {
                 "dom": {"name": "Dom", "type": "core"},
@@ -482,7 +505,6 @@ def attributes_model(attributes, values):
     ),
     (
         {
-            "types": {"core": {"name": "Core"}},
             "attributes": {"service": {"type": "text"}},
             "clusters": {"grp": {"name": "Group", "customFields": {"service": "x"}}},
             "context-map": {"alpha": {"name": "Alpha", "type": "core", "cluster": "grp"}},
@@ -492,7 +514,6 @@ def attributes_model(attributes, values):
     ),
     (
         {
-            "types": {"core": {"name": "Core"}},
             "attributes": {"service": {"type": "text"}},
             "clusters": {"grp": {"name": "Group", "properties": {"service": "x"}}},
             "context-map": {"alpha": {"name": "Alpha", "type": "core", "cluster": "grp"}},
@@ -502,7 +523,6 @@ def attributes_model(attributes, values):
     ),
     (
         {
-            "types": {"core": {"name": "Core"}},
             "attributes": ["service"],
             "context-map": {"alpha": {"name": "Alpha", "type": "core"}},
         },
@@ -511,7 +531,6 @@ def attributes_model(attributes, values):
     ),
     (
         {
-            "types": {"core": {"name": "Core"}},
             "attributes": "service",
             "context-map": {"alpha": {"name": "Alpha", "type": "core"}},
         },
@@ -520,7 +539,6 @@ def attributes_model(attributes, values):
     ),
     (
         {
-            "types": {"core": {"name": "Core"}},
             "attributes": {"service": "text"},
             "context-map": {"alpha": {"name": "Alpha", "type": "core"}},
         },
@@ -529,7 +547,6 @@ def attributes_model(attributes, values):
     ),
     (
         {
-            "types": {"core": {"name": "Core"}},
             "attributes": {"service": {"name": "Service"}},
             "context-map": {"alpha": {"name": "Alpha", "type": "core"}},
         },
@@ -538,7 +555,6 @@ def attributes_model(attributes, values):
     ),
     (
         {
-            "types": {"core": {"name": "Core"}},
             "attributes": {"service": {"type": "number"}},
             "context-map": {"alpha": {"name": "Alpha", "type": "core"}},
         },
@@ -547,7 +563,6 @@ def attributes_model(attributes, values):
     ),
     (
         {
-            "types": {"core": {"name": "Core"}},
             "attributes": {"service": {"type": "text", "unit": "x"}},
             "context-map": {"alpha": {"name": "Alpha", "type": "core"}},
         },
@@ -784,7 +799,6 @@ def test_walk_always_shows_a_start_even_when_it_is_hidden(tiny_data):
 def test_walk_goes_on_from_the_contexts_of_a_domain_it_reaches():
     # `hub` is used by the whole of `web`, a domain, and `web_ui` has a user of its own.
     data, errors = graph.normalize({
-        "types": {"core": {"name": "Core"}},
         "context-map": {
             "hub": {"name": "Hub", "type": "core", "downstreams": {"web": "Everything in Web uses it."}},
             "web": {"name": "Web", "type": "core"},
@@ -1474,7 +1488,6 @@ def test_normalize_rejects_aggregates_on_a_domain_that_holds_bounded_contexts():
 
 def test_normalize_rejects_aggregates_on_a_cluster():
     errors = errors_of({
-        "types": {"core": {"name": "Core"}},
         "clusters": {"base": {"name": "Base", "aggregates": {"Thing": None}}},
         "context-map": {"alpha": {"name": "Alpha", "type": "core", "cluster": "base"}},
     })
@@ -1771,7 +1784,6 @@ def test_events_let_two_publishers_publish_an_event_of_the_same_name():
 
 def test_events_reject_them_on_a_cluster():
     errors = errors_of({
-        "types": {"core": {"name": "Core"}},
         "clusters": {"base": {"name": "Base", "publishes": ["X"], "consumes": ["up/Ping"]}},
         "context-map": {"alpha": {"name": "Alpha", "type": "core", "cluster": "base"}},
     })

@@ -25,16 +25,12 @@ SHOWCASE_STYLE = ROOT / "example" / "context-map.style.yml"
 # A small map: `core` (clustered, two contexts), `web` (two contexts) and
 # `solo` (a domain nobody points at, so a single bounded context).
 TINY_MODEL = {
-    "types": {
-        "core": {"name": "Core"},
-        "aux": {"name": "Aux"},
-    },
     "clusters": {
         "base": {"name": "Base"},
     },
     "context-map": {
         "core": {"name": "Core", "type": "core", "cluster": "base"},
-        "web": {"name": "Web", "type": "aux"},
+        "web": {"name": "Web", "type": "generic"},
         "core_lib": {
             "name": "Core Lib",
             "domain": "core",
@@ -45,26 +41,22 @@ TINY_MODEL = {
         "web_ui": {
             "name": "Web UI",
             "domain": "web",
-            "type": "aux",
+            "type": "generic",
             "downstreams": {"core_lib": "UI reads the lib."},
         },
         "web_api": {
             "name": "Web API",
             "domain": "web",
-            "type": "aux",
+            "type": "generic",
             "downstreams": {
                 "core_db": {"comment": "API reads the db.", "style": "dotted"},
             },
         },
-        "solo": {"name": "Solo", "type": "aux"},
+        "solo": {"name": "Solo", "type": "generic"},
     },
 }
 
 TINY_STYLE = {
-    "types": {
-        "core": {"fill": "#dedaff", "stroke": "#6631d7"},
-        "aux": {"fill": "#adf0c7", "stroke": "#067429"},
-    },
     "clusters": {
         "base": {"fill": "#eaf9ef", "stroke": "#067429"},
     },
