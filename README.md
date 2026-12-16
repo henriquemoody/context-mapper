@@ -364,7 +364,7 @@ links:
   Issues: https://github.com/henriquemoody/context-mapper/issues
 ```
 
-The rest lives in the `mermaid` section. Every style in it is a map of the same Mermaid attributes as above, so `focus_style`, `domain_style` and `edge_styles` read like `types`, `clusters` and `context-map`. It styles the interactive page (`index.html`) and the static pages alike, since both are drawn with Mermaid. The interactive page uses the view `defaults` (such as `display` and `hide`) as its starting state. Unknown keys fail the build, so a typo tells you instead of doing nothing.
+The rest lives in the `mermaid` section. Every style in it is a map of the same Mermaid attributes as above, so `focus_style`, `domain_style` and `edge_styles` read like `types`, `clusters` and `context-map`. It styles the interactive page (`index.html`) and the static pages alike, since both are drawn with Mermaid. The interactive page starts at the view `defaults` — `level`, `depth`, `dir`, `display`, `hide` and the rest — and a URL hash says what it shows instead. Unknown keys fail the build, so a typo tells you instead of doing nothing.
 
 | Option | Values | What it does |
 | --- | --- | --- |

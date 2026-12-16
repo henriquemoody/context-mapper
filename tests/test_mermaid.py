@@ -60,6 +60,23 @@ def test_settings_hands_the_page_the_relationship_labels_on_by_default():
     assert mermaid.client_settings(cfg)["relationship_labels"] is True
 
 
+def test_settings_hands_the_page_the_view_defaults_as_its_starting_state():
+    cfg, errors = mermaid.settings({"defaults": {"level": "aggregate", "depth": 3, "dir": "up"}})
+    assert errors == []
+    client = mermaid.client_settings(cfg)
+    assert client["level"] == "aggregate"
+    assert client["depth"] == 3
+    assert client["dir"] == "up"
+
+
+def test_settings_hands_the_page_the_built_in_view_defaults_by_default():
+    cfg, _ = mermaid.settings({})
+    client = mermaid.client_settings(cfg)
+    assert client["level"] == "context"
+    assert client["depth"] == 1
+    assert client["dir"] == "both"
+
+
 @pytest.mark.parametrize("value", ["yes", 1, None, {}])
 def test_settings_rejects_a_relationship_labels_that_is_not_a_boolean(value):
     _, errors = mermaid.settings({"relationship_labels": value})

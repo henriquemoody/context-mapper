@@ -5,22 +5,24 @@ import {
   MODES,
   defaultMode,
   DEFAULT_HIDE,
+  DIAGRAM,
 } from "./model.js";
 
 // The depth field takes any whole number of hops; anything else — empty,
 // fractional, negative — falls back to the nearest whole hop, at least 1.
 // What the "Show" select offers: bounded contexts, domains, or the aggregates
-// inside the bounded contexts. Anything else in a hash is the default.
+// inside the bounded contexts. Anything else in a hash falls back to what the
+// style file's `defaults` say, which the build hands over as DIAGRAM.
 export const LEVELS = ["context", "domain", "aggregate"];
 
 export const clampDepth = (raw) => Math.max(1, Math.trunc(Number(raw) || 1));
 
 export function hashFor(s) {
   const p = new URLSearchParams();
-  if (s.level !== "context") p.set("level", s.level);
+  if (s.level !== DIAGRAM.level) p.set("level", s.level);
   if (s.focus) p.set("focus", s.focus);
-  if (s.depth !== 1) p.set("depth", s.depth);
-  if (s.dir !== "both") p.set("dir", s.dir);
+  if (s.depth !== DIAGRAM.depth) p.set("depth", s.depth);
+  if (s.dir !== DIAGRAM.dir) p.set("dir", s.dir);
   Object.entries(s.display).forEach(([id, mode]) => {
     if (mode !== defaultMode(id) && !s.hide.has(id))
       p.set("display." + id, mode);
@@ -36,8 +38,9 @@ export function hashFor(s) {
 }
 
 // The view state a URL hash stands for: the rules readHash applied to the
-// controls, stated for any caller. Containers are the multi-context domains
-// and the clusters — the ones that own a display select.
+// controls, stated for any caller. What the hash leaves out is what the style
+// file's `defaults` say. Containers are the multi-context domains and the
+// clusters — the ones that own a display select.
 export function parseHash(hash) {
   const p = new URLSearchParams(hash);
   const containers = [
@@ -61,13 +64,13 @@ export function parseHash(hash) {
     if (hide.has(id)) display[id] = "hidden";
   });
   return {
-    level: LEVELS.includes(p.get("level")) ? p.get("level") : "context",
+    level: LEVELS.includes(p.get("level")) ? p.get("level") : DIAGRAM.level,
     focus:
       p.has("focus") && (owner[p.get("focus")] || clusterById[p.get("focus")])
         ? p.get("focus")
         : "",
-    depth: clampDepth(p.get("depth")),
-    dir: p.get("dir") || "both",
+    depth: p.has("depth") ? clampDepth(p.get("depth")) : DIAGRAM.depth,
+    dir: p.get("dir") || DIAGRAM.dir,
     display,
     hide,
   };

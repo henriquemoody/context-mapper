@@ -100,7 +100,11 @@ $("download").addEventListener("click", () => {
   const svg = $("graph").querySelector("svg");
   if (!svg) return; // nothing rendered to download
   const s = state();
-  const name = ["context-map", s.focus, s.level === "context" ? null : s.level]
+  const name = [
+    "context-map",
+    s.focus,
+    s.level === DIAGRAM.level ? null : s.level,
+  ]
     .filter(Boolean)
     .join("-");
   downloadDiagram(svg, $("image").value, name);

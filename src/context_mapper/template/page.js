@@ -47,10 +47,10 @@ var LEVELS = ["context", "domain", "aggregate"];
 var clampDepth = (raw) => Math.max(1, Math.trunc(Number(raw) || 1));
 function hashFor(s2) {
   const p2 = new URLSearchParams();
-  if (s2.level !== "context") p2.set("level", s2.level);
+  if (s2.level !== DIAGRAM.level) p2.set("level", s2.level);
   if (s2.focus) p2.set("focus", s2.focus);
-  if (s2.depth !== 1) p2.set("depth", s2.depth);
-  if (s2.dir !== "both") p2.set("dir", s2.dir);
+  if (s2.depth !== DIAGRAM.depth) p2.set("depth", s2.depth);
+  if (s2.dir !== DIAGRAM.dir) p2.set("dir", s2.dir);
   Object.entries(s2.display).forEach(([id, mode]) => {
     if (mode !== defaultMode(id) && !s2.hide.has(id))
       p2.set("display." + id, mode);
@@ -87,10 +87,10 @@ function parseHash(hash) {
     if (hide.has(id)) display[id] = "hidden";
   });
   return {
-    level: LEVELS.includes(p2.get("level")) ? p2.get("level") : "context",
+    level: LEVELS.includes(p2.get("level")) ? p2.get("level") : DIAGRAM.level,
     focus: p2.has("focus") && (owner[p2.get("focus")] || clusterById[p2.get("focus")]) ? p2.get("focus") : "",
-    depth: clampDepth(p2.get("depth")),
-    dir: p2.get("dir") || "both",
+    depth: p2.has("depth") ? clampDepth(p2.get("depth")) : DIAGRAM.depth,
+    dir: p2.get("dir") || DIAGRAM.dir,
     display,
     hide
   };
@@ -1889,7 +1889,11 @@ $2("download").addEventListener("click", () => {
   const svg = $2("graph").querySelector("svg");
   if (!svg) return;
   const s2 = state();
-  const name = ["context-map", s2.focus, s2.level === "context" ? null : s2.level].filter(Boolean).join("-");
+  const name = [
+    "context-map",
+    s2.focus,
+    s2.level === DIAGRAM.level ? null : s2.level
+  ].filter(Boolean).join("-");
   downloadDiagram(svg, $2("image").value, name);
 });
 readHash();
