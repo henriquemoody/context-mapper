@@ -90,6 +90,11 @@ add("graph", "focus-sets", (api) => {
       "crm",
     ]),
     domain: at("domain", ["foundations", "catalog", "checkout", "crm"]),
+    // An aggregate address focuses the context that holds it, whatever the level.
+    aggregate: {
+      context: sorted(api.focusSet("context", "checkout/Order")),
+      domain: sorted(api.focusSet("domain", "checkout/Order")),
+    },
   };
 });
 
@@ -291,6 +296,10 @@ add("state", "hash-aggregate", (api) => api.hashFor(st("aggregate", "")));
 add("state", "hash-aggregate-focused", (api) =>
   api.hashFor(st("aggregate", "checkout", 2)),
 );
+// The focus of an aggregate travels as its address, `context-id/Aggregate`.
+add("state", "hash-aggregate-address", (api) =>
+  api.hashFor(st("aggregate", "checkout/Order", 2)),
+);
 // A display only travels when it deviates from the default: foundations
 // defaults to collapsed, so expanded goes in the URL.
 add("state", "hash-display-deviation", (api) =>
@@ -465,6 +474,15 @@ add("state", "clamp-depth", (api) =>
   );
   add("diagram", "aggregates-focus-checkout", (api) =>
     d(api)(st("aggregate", "checkout", 1, "both", { foundations: "expanded" })),
+  );
+  // The focus can be one aggregate: the walk runs from its context, and the
+  // highlight lands on the aggregate's own box.
+  add("diagram", "aggregates-focus-order", (api) =>
+    d(api)(
+      st("aggregate", "checkout/Order", 1, "both", {
+        foundations: "expanded",
+      }),
+    ),
   );
   add("diagram", "aggregates-focus-checkout-collapsed-foundations", (api) =>
     d(api)(st("aggregate", "checkout")),
@@ -743,6 +761,14 @@ add("attributes", "tip-entry", (api) =>
   );
   add("panel", "focus-crm-aggregates", (api) =>
     render(api, st("aggregate", "crm")),
+  );
+  // The focus of one aggregate: the panel is the aggregate alone, named with
+  // its context beside it.
+  add("panel", "focus-aggregate-order", (api) =>
+    render(api, st("aggregate", "checkout/Order")),
+  );
+  add("panel", "focus-aggregate-session", (api) =>
+    render(api, st("aggregate", "browsing/Session")),
   );
   add("panel", "focus-domain-without-aggregates", (api) =>
     render(api, st("aggregate", "orders")),

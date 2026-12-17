@@ -23,6 +23,15 @@ MODEL.contexts.forEach((c2) => owner[c2.id] = c2.domain);
 MODEL.domains.forEach((d2) => owner[d2.id] = d2.id);
 var nameOf = (id) => (contextById[id] || domainById[id]).name;
 var isMulti = (id) => domainById[id] && !domainById[id].single;
+var aggregateAddress = (contextId, name) => `${contextId}/${name}`;
+var aggregateAt = (address) => {
+  const at = address.indexOf("/");
+  if (at < 0) return null;
+  const context = contextById[address.slice(0, at)];
+  const aggregate = context?.aggregates?.find((a2) => a2.name === address.slice(at + 1)) || null;
+  return aggregate ? { context, aggregate } : null;
+};
+var aggregateLabel = (contextId, aggregate) => nameOf(contextId) === aggregate.name ? aggregate.name : `${nameOf(contextId)} / ${aggregate.name}`;
 var DIAGRAM = MODEL.mermaid;
 var defaultDisplayOf = (id) => (clusterById[id] || domainById[id]).defaultDisplay || "expanded";
 var STYLE_HIDE = DIAGRAM.hide || [];
@@ -88,7 +97,7 @@ function parseHash(hash) {
   });
   return {
     level: LEVELS.includes(p2.get("level")) ? p2.get("level") : DIAGRAM.level,
-    focus: p2.has("focus") && (owner[p2.get("focus")] || clusterById[p2.get("focus")]) ? p2.get("focus") : "",
+    focus: p2.has("focus") && (owner[p2.get("focus")] || clusterById[p2.get("focus")] || aggregateAt(p2.get("focus"))) ? p2.get("focus") : "",
     depth: p2.has("depth") ? clampDepth(p2.get("depth")) : DIAGRAM.depth,
     dir: p2.get("dir") || DIAGRAM.dir,
     display,
@@ -210,6 +219,8 @@ function descendants(g2, ids) {
 }
 function focusSet(level, focus) {
   if (!focus) return /* @__PURE__ */ new Set();
+  const target = aggregateAt(focus);
+  if (target) focus = target.context.id;
   if (clusterById[focus]) {
     const starts = /* @__PURE__ */ new Set([focus, ...clusterById[focus].members]);
     if (level === "context")
@@ -353,6 +364,8 @@ var styleOf = (kind) => mergeStyles(...kind.split("+").map((k2) => DIAGRAM.edge_
 function mermaidSource(s2) {
   const showAggregates = s2.level === "aggregate";
   const level = showAggregates ? "context" : s2.level;
+  const focusTarget = aggregateAt(s2.focus);
+  const focusId = focusTarget ? focusTarget.context.id : s2.focus;
   const g2 = GRAPHS[level];
   let starts = focusSet(level, s2.focus);
   const containers = [
@@ -369,7 +382,7 @@ function mermaidSource(s2) {
   ]);
   if (s2.focus) {
     starts = new Set([...starts].filter((id) => !hidden.has(id)));
-    starts.add(s2.focus);
+    starts.add(focusId);
     if (level === "domain" && owner[s2.focus]) starts.add(owner[s2.focus]);
   }
   const visible = walk(g2, starts, s2.depth, s2.dir, hidden);
@@ -416,7 +429,7 @@ function mermaidSource(s2) {
     const out = [`${indent}subgraph ${nodeId(item.id)}["${quote(item.name)}"]`];
     contextById[item.id].aggregates.forEach((a2) => {
       const node = aggregateNode(item.id, a2.name);
-      aggregateNodes[node] = item.id;
+      aggregateNodes[node] = aggregateAddress(item.id, a2.name);
       out.push(`${indent}  ${node}["${quote(a2.name)}"]:::aggregate`);
     });
     out.push(`${indent}end`);
@@ -662,12 +675,16 @@ function mermaidSource(s2) {
   plainNodes.forEach((n2) => {
     if (n2 === highlight) lines.push(`  class ${nodeId(n2)} focus`);
   });
+  if (showAggregates && focusTarget)
+    lines.push(
+      `  class ${aggregateNode(focusTarget.context.id, focusTarget.aggregate.name)} focus`
+    );
   plainNodes.forEach((n2) => {
     if (owner[n2] || clusterById[n2])
       lines.push(`  click ${nodeId(n2)} href "${hashFor({ ...s2, focus: n2 })}"`);
   });
   Object.entries(aggregateNodes).forEach(
-    ([node, contextId]) => lines.push(`  click ${node} href "${hashFor({ ...s2, focus: contextId })}"`)
+    ([node, address]) => lines.push(`  click ${node} href "${hashFor({ ...s2, focus: address })}"`)
   );
   return { source: lines.join("\n") + "\n", visible, tips };
 }
@@ -1220,7 +1237,7 @@ var reference = (contextId, ref) => {
 var referenceList = (contextId, refs) => refs.map(
   (ref, i2) => i2 ? fe`, ${reference(contextId, ref)}` : reference(contextId, ref)
 );
-var aggregateBlock = (contextId, a2) => {
+var aggregateRows = (contextId, a2) => {
   const rows = [["Root", a2.root]];
   if (a2.entities.length) rows.push(["Entities", members(a2.entities)]);
   if (a2.valueObjects.length)
@@ -1231,14 +1248,15 @@ var aggregateBlock = (contextId, a2) => {
     ({ label, value }) => rows.push([label, attributeValue(value)])
   );
   rows.push(...eventRows(a2));
-  return fe`<h4>${a2.name}</h4>
-    ${a2.description ? fe`<p class="hint">${a2.description}</p>` : null}
-    <ul>
-      ${rows.map(
+  return fe`<ul>
+    ${rows.map(
     ([label, value]) => fe`<li class="hint"><b>${label}:</b> ${value}</li>`
   )}
-    </ul>`;
+  </ul>`;
 };
+var aggregateBlock = (contextId, a2) => fe`<h4>${a2.name}</h4>
+  ${a2.description ? fe`<p class="hint">${a2.description}</p>` : null}
+  ${aggregateRows(contextId, a2)}`;
 var aggregateSection = (item) => {
   const aggregates = contextById[item.id]?.aggregates;
   return aggregates ? fe`<h3>Aggregates</h3>
@@ -1261,10 +1279,11 @@ var Panel = ({ s: s2, visible }) => {
   const legend = html`<div class="legend">${Object.keys(MODEL.types).map(chip)}</div>`;
   if (!s2.focus)
     return html`<h2>Whole system</h2>
-      <p class="hint">${visible.size} items shown. Pick a domain, cluster or bounded context to see only what it touches.</p>
+      <p class="hint">${visible.size} items shown. Pick a domain, cluster, bounded context or an aggregate to see only what it touches.</p>
       <p><a href="mermaid/index.html">Static diagrams</a></p>${legend}`;
   const id = s2.focus;
   const item = contextById[id] || domainById[id] || clusterById[id];
+  const focusAggregate = aggregateAt(id);
   const itemWith = (item_id) => {
     const hiddenHere = s2.hide.has(item_id);
     const toggle = hiddenHere ? html`<a data-show="${item_id}" class="toggle">show</a>` : html`<a data-hide="${item_id}" class="toggle">hide</a>`;
@@ -1273,6 +1292,13 @@ var Panel = ({ s: s2, visible }) => {
   if (clusterById[id])
     return html`<h2>${item.name}</h2><span class="hint">Cluster</span>
       <p><a href="mermaid/index.html">All diagrams</a></p>${attributeSection(item)}<h3>Members</h3><ul>${item.members.map(itemWith)}</ul><h3>Legend</h3>${legend}`;
+  if (focusAggregate) {
+    const { context, aggregate } = focusAggregate;
+    return html`<h2>${aggregateLabel(context.id, aggregate)}</h2><span class="hint">Aggregate</span>
+      <p><a href="mermaid/${context.id}.html">Static diagram</a> · <a href="mermaid/index.html">All diagrams</a></p>
+      ${aggregate.description ? html`<p class="hint">${aggregate.description}</p>` : null}${aggregateRows(context.id, aggregate)}
+      <h3>Legend</h3>${legend}`;
+  }
   const r2 = relationEdges(id);
   const parent = owner[id];
   const own = GRAPHS.context.edges;
@@ -1447,6 +1473,22 @@ function bindBoxTips(svg) {
     else hideTip();
   });
   svg.addEventListener("pointerleave", hideTip);
+}
+
+// src/context_mapper/template/anchors.js
+function bindAnchors(svg) {
+  if (!svg) return;
+  svg.addEventListener("click", (ev) => {
+    if (ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.altKey || ev.shiftKey)
+      return;
+    const link2 = ev.target.closest("a");
+    if (!link2) return;
+    const href = link2.getAttributeNS("http://www.w3.org/1999/xlink", "href") || link2.getAttribute("href") || link2.getAttribute("xlink:href");
+    if (!href) return;
+    ev.preventDefault();
+    if (href.startsWith("#")) location.hash = href;
+    else location.href = href;
+  });
 }
 
 // src/context_mapper/template/arrowheads.js
@@ -1640,6 +1682,15 @@ var dirSel = $2("dir");
     (d2) => group(
       `Bounded contexts: ${d2.name}`,
       MODEL.contexts.filter((c2) => c2.domain === d2.id && !domainById[c2.id])
+    )
+  );
+  group(
+    "Aggregates",
+    MODEL.contexts.flatMap(
+      (c2) => (c2.aggregates || []).map((a2) => ({
+        name: aggregateLabel(c2.id, a2),
+        id: aggregateAddress(c2.id, a2.name)
+      }))
     )
   );
 })();
@@ -1843,6 +1894,7 @@ async function render2() {
     drawRoleLabels(svgEl, source);
     bindEdgeHover(svgEl, tips);
     bindBoxTips(svgEl);
+    bindAnchors(svgEl);
   } catch (err) {
     if (run === renderCount)
       $2("graph").textContent = "Could not render this diagram: " + err.message;

@@ -6,11 +6,13 @@ import {
   owner,
   nameOf,
   isMulti,
+  aggregateAt,
+  aggregateLabel,
 } from "../core/model.js";
 import { GRAPHS, relationEdges, linkRelations } from "../core/graph.js";
 import { roleText } from "../core/roles.js";
 import { attributeSection } from "./attributes.js";
-import { aggregateSection } from "./aggregates.js";
+import { aggregateSection, aggregateRows } from "./aggregates.js";
 import { eventSections } from "./events.js";
 import { $ } from "../dom/query.js";
 // preact's runtime: the tagged-template html and the render that puts a tree
@@ -42,10 +44,11 @@ const Panel = ({ s, visible }) => {
   const legend = html`<div class="legend">${Object.keys(MODEL.types).map(chip)}</div>`;
   if (!s.focus)
     return html`<h2>Whole system</h2>
-      <p class="hint">${visible.size} items shown. Pick a domain, cluster or bounded context to see only what it touches.</p>
+      <p class="hint">${visible.size} items shown. Pick a domain, cluster, bounded context or an aggregate to see only what it touches.</p>
       <p><a href="mermaid/index.html">Static diagrams</a></p>${legend}`;
   const id = s.focus;
   const item = contextById[id] || domainById[id] || clusterById[id];
+  const focusAggregate = aggregateAt(id);
   const itemWith = (item_id) => {
     const hiddenHere = s.hide.has(item_id);
     const toggle = hiddenHere
@@ -56,6 +59,15 @@ const Panel = ({ s, visible }) => {
   if (clusterById[id])
     return html`<h2>${item.name}</h2><span class="hint">Cluster</span>
       <p><a href="mermaid/index.html">All diagrams</a></p>${attributeSection(item)}<h3>Members</h3><ul>${item.members.map(itemWith)}</ul><h3>Legend</h3>${legend}`;
+  // One aggregate in focus: its panel is the aggregate alone — named with its
+  // context beside it, its own rows, and the static diagram of its context.
+  if (focusAggregate) {
+    const { context, aggregate } = focusAggregate;
+    return html`<h2>${aggregateLabel(context.id, aggregate)}</h2><span class="hint">Aggregate</span>
+      <p><a href="mermaid/${context.id}.html">Static diagram</a> · <a href="mermaid/index.html">All diagrams</a></p>
+      ${aggregate.description ? html`<p class="hint">${aggregate.description}</p>` : null}${aggregateRows(context.id, aggregate)}
+      <h3>Legend</h3>${legend}`;
+  }
   const r = relationEdges(id);
   const parent = owner[id];
   const own = GRAPHS.context.edges;

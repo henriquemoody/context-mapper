@@ -240,14 +240,30 @@ test("aggregates: a reference needs both ends drawn", () => {
   assert.ok(!arrows(source).some((line) => line.startsWith("checkout__")));
 });
 
-test("aggregates: clicking an aggregate focuses on its context, at the same level", () => {
+test("aggregates: clicking an aggregate selects the aggregate itself, at the same level", () => {
   const clicks = aggregate.source
     .split("\n")
     .filter((line) => /^ {2}click \w+__/.test(line));
   assert.ok(clicks.length);
   assert.ok(
     clicks.includes(
-      '  click checkout__Order href "#level=aggregate&focus=checkout&depth=99&display.foundations=expanded"',
+      '  click checkout__Order href "#level=aggregate&focus=checkout%2FOrder&depth=99&display.foundations=expanded"',
+    ),
+  );
+  // The aggregate's own address, written the way a reference writes it.
+  assert.ok(!clicks.some((line) => line.includes("focus=checkout&")));
+});
+
+test("aggregates: an aggregate in focus highlights its box, not its context", () => {
+  const lines = mermaidSource(
+    view("aggregate", { focus: "checkout/Order", depth: 1 }),
+  )
+    .source.split("\n")
+    .map((l) => l.trim());
+  assert.ok(lines.includes("class checkout__Order focus"));
+  assert.ok(
+    !lines.includes(
+      "style checkout fill:#dedaff,stroke:#6631d7,color:#1a1a1a,stroke-width:4px,font-weight:bold",
     ),
   );
 });

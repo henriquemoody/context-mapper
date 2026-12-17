@@ -18,6 +18,24 @@ MODEL.domains.forEach((d) => (owner[d.id] = d.id));
 export const nameOf = (id) => (contextById[id] || domainById[id]).name;
 export const isMulti = (id) => domainById[id] && !domainById[id].single;
 
+// An aggregate is named the way a reference names it: `context-id/Aggregate`.
+// The address of one, the aggregate an address points at, and how the page
+// writes one beside its context: `Booking / Cargo`, and only `Cargo` when the
+// aggregate carries its context's whole name.
+export const aggregateAddress = (contextId, name) => `${contextId}/${name}`;
+export const aggregateAt = (address) => {
+  const at = address.indexOf("/");
+  if (at < 0) return null;
+  const context = contextById[address.slice(0, at)];
+  const aggregate =
+    context?.aggregates?.find((a) => a.name === address.slice(at + 1)) || null;
+  return aggregate ? { context, aggregate } : null;
+};
+export const aggregateLabel = (contextId, aggregate) =>
+  nameOf(contextId) === aggregate.name
+    ? aggregate.name
+    : `${nameOf(contextId)} / ${aggregate.name}`;
+
 export const DIAGRAM = MODEL.mermaid;
 
 // A container first renders as the view says, else as its own `defaultDisplay` says, else expanded.

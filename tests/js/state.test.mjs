@@ -62,6 +62,25 @@ test("state: parseHash reads the aggregate level, and falls back to the context 
   assert.equal(parse("#level=aggregates").level, "context");
 });
 
+test("state: parseHash reads an aggregate focus, the way a reference writes it", () => {
+  assert.equal(parse("#focus=checkout%2FOrder").focus, "checkout/Order");
+  assert.equal(
+    parse("#level=aggregate&focus=checkout/Cart").focus,
+    "checkout/Cart",
+  );
+});
+
+test("state: parseHash falls back to the whole system for an aggregate no model has", () => {
+  assert.equal(parse("#focus=checkout%2FNope").focus, "");
+  assert.equal(parse("#focus=nope%2FOrder").focus, "");
+  assert.equal(parse("#focus=checkout%2F").focus, "");
+});
+
+test("state: hashFor writes an aggregate focus back the way parseHash reads it", () => {
+  const s = parse("#level=aggregate&focus=checkout%2FOrder");
+  assert.equal(api.hashFor(s), "#level=aggregate&focus=checkout%2FOrder");
+});
+
 test("state: parseHash falls back to the whole system for an unknown focus", () => {
   assert.equal(parse("#focus=nope").focus, "");
 });

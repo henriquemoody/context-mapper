@@ -2,6 +2,7 @@ import {
   MODEL,
   owner,
   clusterById,
+  aggregateAt,
   MODES,
   defaultMode,
   DEFAULT_HIDE,
@@ -66,7 +67,10 @@ export function parseHash(hash) {
   return {
     level: LEVELS.includes(p.get("level")) ? p.get("level") : DIAGRAM.level,
     focus:
-      p.has("focus") && (owner[p.get("focus")] || clusterById[p.get("focus")])
+      p.has("focus") &&
+      (owner[p.get("focus")] ||
+        clusterById[p.get("focus")] ||
+        aggregateAt(p.get("focus")))
         ? p.get("focus")
         : "",
     depth: p.has("depth") ? clampDepth(p.get("depth")) : DIAGRAM.depth,

@@ -5,6 +5,8 @@ import {
   clusterById,
   owner,
   nameOf,
+  aggregateAt,
+  aggregateAddress,
   DIAGRAM,
   defaultMode,
 } from "./model.js";
@@ -65,6 +67,12 @@ export function mermaidSource(s) {
   // the contexts that were reached with their aggregates inside.
   const showAggregates = s.level === "aggregate";
   const level = showAggregates ? "context" : s.level;
+  // The focus can be one aggregate, named `context-id/Aggregate` the way a
+  // reference names it. Everything below treats its context as the focus:
+  // the walk, the never-hidden exception — except the highlight, which lands
+  // on the aggregate's own box at the aggregate level.
+  const focusTarget = aggregateAt(s.focus);
+  const focusId = focusTarget ? focusTarget.context.id : s.focus;
   const g = GRAPHS[level];
   let starts = focusSet(level, s.focus);
   const containers = [
@@ -86,7 +94,7 @@ export function mermaidSource(s) {
   ]);
   if (s.focus) {
     starts = new Set([...starts].filter((id) => !hidden.has(id)));
-    starts.add(s.focus);
+    starts.add(focusId);
     if (level === "domain" && owner[s.focus]) starts.add(owner[s.focus]);
   }
   const visible = walk(g, starts, s.depth, s.dir, hidden);
@@ -133,7 +141,7 @@ export function mermaidSource(s) {
 
   const plainNodes = [];
   const drawn = new Set();
-  const aggregateNodes = {}; // the node of each aggregate box -> the context it is in
+  const aggregateNodes = {}; // the node of each aggregate box -> the aggregate's address
   const box = (id, label, type, indent) => {
     plainNodes.push(id);
     drawn.add(id);
@@ -148,7 +156,7 @@ export function mermaidSource(s) {
     const out = [`${indent}subgraph ${nodeId(item.id)}["${quote(item.name)}"]`];
     contextById[item.id].aggregates.forEach((a) => {
       const node = aggregateNode(item.id, a.name);
-      aggregateNodes[node] = item.id;
+      aggregateNodes[node] = aggregateAddress(item.id, a.name);
       out.push(`${indent}  ${node}["${quote(a.name)}"]:::aggregate`);
     });
     out.push(`${indent}end`);
@@ -490,14 +498,20 @@ export function mermaidSource(s) {
   plainNodes.forEach((n) => {
     if (n === highlight) lines.push(`  class ${nodeId(n)} focus`);
   });
+  // The focus can be one aggregate: its own box is the one highlighted,
+  // not the context around it.
+  if (showAggregates && focusTarget)
+    lines.push(
+      `  class ${aggregateNode(focusTarget.context.id, focusTarget.aggregate.name)} focus`,
+    );
   // Clicking a box focuses on it, a cluster included. A plain link keeps back and forward working.
   plainNodes.forEach((n) => {
     if (owner[n] || clusterById[n])
       lines.push(`  click ${nodeId(n)} href "${hashFor({ ...s, focus: n })}"`);
   });
-  // An aggregate's box focuses on its context.
-  Object.entries(aggregateNodes).forEach(([node, contextId]) =>
-    lines.push(`  click ${node} href "${hashFor({ ...s, focus: contextId })}"`),
+  // So does clicking an aggregate, which selects the aggregate itself.
+  Object.entries(aggregateNodes).forEach(([node, address]) =>
+    lines.push(`  click ${node} href "${hashFor({ ...s, focus: address })}"`),
   );
   return { source: lines.join("\n") + "\n", visible, tips };
 }

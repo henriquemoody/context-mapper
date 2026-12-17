@@ -28,7 +28,11 @@ const referenceList = (contextId, refs) =>
     i ? html`, ${reference(contextId, ref)}` : reference(contextId, ref),
   );
 
-const aggregateBlock = (contextId, a) => {
+// The rows of one aggregate: its root, the entities and value objects it
+// holds, the aggregates it references, its own attributes and events. The
+// blocks under a context's heading and the panel of a focused aggregate are
+// both these rows.
+export const aggregateRows = (contextId, a) => {
   const rows = [["Root", a.root]];
   if (a.entities.length) rows.push(["Entities", members(a.entities)]);
   if (a.valueObjects.length)
@@ -39,15 +43,16 @@ const aggregateBlock = (contextId, a) => {
     rows.push([label, attributeValue(value)]),
   );
   rows.push(...eventRows(a));
-  return html`<h4>${a.name}</h4>
-    ${a.description ? html`<p class="hint">${a.description}</p>` : null}
-    <ul>
-      ${rows.map(
-        ([label, value]) =>
-          html`<li class="hint"><b>${label}:</b> ${value}</li>`,
-      )}
-    </ul>`;
+  return html`<ul>
+    ${rows.map(
+      ([label, value]) => html`<li class="hint"><b>${label}:</b> ${value}</li>`,
+    )}
+  </ul>`;
 };
+
+const aggregateBlock = (contextId, a) => html`<h4>${a.name}</h4>
+  ${a.description ? html`<p class="hint">${a.description}</p>` : null}
+  ${aggregateRows(contextId, a)}`;
 
 // The aggregates of the item, under a heading like the panel's other
 // sections. An item with none — a domain that holds contexts, a context that

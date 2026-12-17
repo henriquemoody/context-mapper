@@ -1,6 +1,8 @@
 import {
   MODEL,
   domainById,
+  aggregateAddress,
+  aggregateLabel,
   MODES,
   defaultMode,
   DEFAULT_HIDE,
@@ -29,6 +31,17 @@ export const levelSel = $("level"),
     group(
       `Bounded contexts: ${d.name}`,
       MODEL.contexts.filter((c) => c.domain === d.id && !domainById[c.id]),
+    ),
+  );
+  // The aggregates, spelled the way the panel writes them: `Booking / Cargo`,
+  // and only `Cargo` when the aggregate carries its context's whole name.
+  group(
+    "Aggregates",
+    MODEL.contexts.flatMap((c) =>
+      (c.aggregates || []).map((a) => ({
+        name: aggregateLabel(c.id, a),
+        id: aggregateAddress(c.id, a.name),
+      })),
     ),
   );
 })();

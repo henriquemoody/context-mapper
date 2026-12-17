@@ -5,6 +5,7 @@ import {
   owner,
   nameOf,
   isMulti,
+  aggregateAt,
 } from "./model.js";
 import { sharedRoles } from "./roles.js";
 
@@ -116,6 +117,10 @@ export function descendants(g, ids) {
 
 export function focusSet(level, focus) {
   if (!focus) return new Set();
+  // The focus of an aggregate address is the bounded context that holds it:
+  // the walk runs over contexts, and the context draws around its aggregates.
+  const target = aggregateAt(focus);
+  if (target) focus = target.context.id;
   if (clusterById[focus]) {
     const starts = new Set([focus, ...clusterById[focus].members]);
     if (level === "context")
