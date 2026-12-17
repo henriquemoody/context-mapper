@@ -217,7 +217,9 @@ def merge_styles(*styles):
 
 
 def node_id(item_id):
-    return re.sub(r"\W", "_", item_id)
+    """The id a box is drawn with: every character it can't hold turned into `_`, as
+    template/core/diagram.js spells it — ASCII letters, digits and underscore only."""
+    return re.sub(r"\W", "_", item_id, flags=re.ASCII)
 
 
 def text(value):

@@ -1504,6 +1504,70 @@ def test_normalize_accepts_aggregates_on_a_bounded_context_of_a_domain():
     assert aggregates_of(data, "alpha_one")[0]["name"] == "Thing"
 
 
+# --- box ids -----------------------------------------------------------------
+# Every box the diagram draws has one id, spelled from the id or the name with every character it
+# can't hold turned into an underscore. Two things that spell it the same would draw one box.
+
+
+def test_normalize_accepts_one_domain_and_its_single_bounded_context_with_the_same_id():
+    data, errors = graph.normalize(model(alpha={"name": "Alpha", "type": "core"}), STYLE)
+    assert errors == []
+    assert [d["id"] for d in data["domains"]] == ["alpha"]
+    assert [c["id"] for c in data["contexts"]] == ["alpha"]
+
+
+def test_normalize_rejects_two_aggregates_that_draw_one_box():
+    errors = errors_of({"context-map": {
+        "alpha": {"name": "Alpha", "type": "core"},
+        "alpha_one": {"name": "Alpha One", "domain": "alpha",
+                      "aggregates": {"Rebooking Request": None, "Rebooking-Request": None}},
+    }})
+    assert errors == [
+        "context-map.alpha_one.aggregates.Rebooking-Request: 'alpha_one/Rebooking-Request' draws the same box "
+        "as 'alpha_one/Rebooking Request' (in context-map.alpha_one.aggregates.Rebooking Request): the diagram "
+        "calls both 'alpha_one__Rebooking_Request'. Ids and names may not differ only in the characters a box "
+        "id can't hold",
+    ]
+
+
+def test_normalize_rejects_two_ids_that_draw_one_box():
+    errors = errors_of({"context-map": {
+        "alpha": {"name": "Alpha", "type": "core"},
+        "alpha-two": {"name": "Alpha Two", "domain": "alpha"},
+        "alpha_two": {"name": "Alpha Underscore", "domain": "alpha"},
+    }})
+    assert errors == [
+        "context-map.alpha_two: 'alpha_two' draws the same box as 'alpha-two' (in context-map.alpha-two): "
+        "the diagram calls both 'alpha_two'. Ids and names may not differ only in the characters a box id "
+        "can't hold",
+    ]
+
+
+def test_normalize_rejects_an_id_that_draws_an_aggregate_s_box():
+    errors = errors_of({"context-map": {
+        "x": {"name": "X", "type": "core"},
+        "y": {"name": "Y", "domain": "x", "aggregates": {"z": None}},
+        "y__z": {"name": "Y Z", "type": "core"},
+    }})
+    assert errors == [
+        "context-map.y.aggregates.z: 'y/z' draws the same box as 'y__z' (in context-map.y__z): the diagram "
+        "calls both 'y__z'. Ids and names may not differ only in the characters a box id can't hold",
+    ]
+
+
+def test_normalize_rejects_a_non_ascii_id_that_draws_the_same_box_as_an_underscore_one():
+    # The underscore the id can't hold is written the same whatever it replaces: the page's script
+    # spells `café` with the accent turned into one, so `caf_` draws the same box.
+    errors = errors_of({"context-map": {
+        "café": {"name": "Café", "type": "core"},
+        "caf_": {"name": "Caf", "domain": "café"},
+    }})
+    assert errors == [
+        "context-map.caf_: 'caf_' draws the same box as 'café' (in context-map.café): the diagram calls both "
+        "'caf_'. Ids and names may not differ only in the characters a box id can't hold",
+    ]
+
+
 # A reference to another context's aggregate is allowed toward what the context depends on: directly, or
 # through a dependency written against either one's whole domain, or toward one it shares a kernel or a
 # partnership with.

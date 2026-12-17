@@ -27,6 +27,7 @@ checked here and carried on the context; a third level of the page, `aggregate`,
 draws them inside their contexts, over the walk of the context level.
 """
 import datetime
+import re
 
 # Mermaid classDef attributes a box style may set, in `types`, `clusters` and
 # `context-map` alike. The build checks them, so a typo fails the build instead
@@ -391,6 +392,43 @@ def check_aggregates(where, raw, definitions, errors):
             aggregate["attributes"] = attributes
         aggregates.append(aggregate)
     return aggregates
+
+
+def box_id(raw):
+    r"""The id a box is drawn with, as template/core/diagram.js spells it: every character the id
+    can't hold turned into `_`. JS `\w` is ASCII letters, digits and underscore only, so the
+    pattern says ASCII too — without it a non-ASCII id would spell differently here than there."""
+    return re.sub(r"\W", "_", raw, flags=re.ASCII)
+
+
+def check_box_ids(domains, contexts, clusters, errors):
+    """A domain, a bounded context, a cluster and each aggregate of a context all draw a box, and
+    the diagram can only tell them apart by the id it draws them with. Two things that spell the
+    same id — names that differ only in characters the id can't hold, a space against a dash, say
+    — would draw one box for two, so the build says so instead. One domain and the single bounded
+    context it is draw the same box on purpose: same id, not a collision."""
+    seen = {}  # the id a box is drawn with -> (how it was written, where)
+
+    def claim(node, written, where):
+        before = seen.get(node)
+        if before is not None and before[0] != written:
+            errors.append(f"{where}: '{written}' draws the same box as '{before[0]}' (in {before[1]}): "
+                          f"the diagram calls both '{node}'. Ids and names may not differ only in the "
+                          "characters a box id can't hold")
+        elif before is None:
+            seen[node] = (written, where)
+
+    for domain in domains:
+        claim(box_id(domain["id"]), domain["id"], f"context-map.{domain['id']}")
+    for context in contexts:
+        claim(box_id(context["id"]), context["id"], f"context-map.{context['id']}")
+    for cluster in clusters:
+        claim(box_id(cluster["id"]), cluster["id"], f"clusters.{cluster['id']}")
+    for context in contexts:
+        for aggregate in context.get("aggregates", []):
+            claim(box_id(context["id"]) + "__" + box_id(aggregate["name"]),
+                  f"{context['id']}/{aggregate['name']}",
+                  f"context-map.{context['id']}.aggregates.{aggregate['name']}")
 
 
 def event_entries(where, spec, errors):
@@ -920,6 +958,10 @@ def normalize(model, styles=None):
         if cluster_attributes:
             cluster_entry["attributes"] = cluster_attributes
         clusters.append(cluster_entry)
+
+    # Every box the diagram draws has one id; two things spelling the same one
+    # is a collision the picture can't show, so the build says it here.
+    check_box_ids(domains, contexts, clusters, errors)
 
     seen = set(raw_entries)
 

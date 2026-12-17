@@ -201,6 +201,7 @@ The build fails on:
 
 - a shape that is wrong: aggregates that are not a map, an aggregate that is not a map, a list that is empty, a name that is not text, an unknown key;
 - a name used twice inside an aggregate, across the root, the entities and the value objects;
+- two boxes that draw the same id: an id or a name may not differ from another only in the characters a box id can't hold — `Rebooking Request` and `Rebooking-Request` are one box to the diagram, so the build says it;
 - a reference to itself, to an unknown context or to an unknown aggregate, listed twice, or not allowed by the rules above. The message says which rule it broke;
 - aggregates on a domain that holds contexts, or on a cluster.
 
