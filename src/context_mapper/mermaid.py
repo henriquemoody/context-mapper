@@ -667,6 +667,8 @@ ARROWHEADS_JS = (Path(__file__).parent / "template" / "arrowheads.js").read_text
     "export function dropViolationHeads", "function dropViolationHeads")
 ROLES_JS = (Path(__file__).parent / "template" / "roles.js").read_text().strip().replace(
     "export function drawRoleLabels", "function drawRoleLabels")
+ANCHORS_JS = (Path(__file__).parent / "template" / "anchors.js").read_text().strip().replace(
+    "export function bindAnchors", "function bindAnchors")
 
 PAGE = """<!doctype html>
 <html lang="en">
@@ -722,6 +724,7 @@ DIAGRAM = """<p class="hint">Download: <a href="#" data-download="png">PNG</a> Â
     bindFunctions?.(el);
     dropViolationHeads(el.querySelector("svg"), src);
     drawRoleLabels(el.querySelector("svg"), src);
+    bindAnchors(el.querySelector("svg"));
   }} catch (err) {{
     el.textContent = "Could not render this diagram: " + err.message;
   }}
@@ -734,6 +737,7 @@ __CLASSES__
 __DOWNLOAD__
 __ARROWHEADS__
 __ROLES__
+__ANCHORS__
 </script>"""
 
 ELK = "  mermaid.registerLayoutLoaders(elkLayouts);"
@@ -1152,6 +1156,7 @@ def build(data, config, out):
         body = body.replace("__DOWNLOAD__", textwrap.indent(DOWNLOAD_JS, "  "))
         body = body.replace("__ARROWHEADS__", textwrap.indent(ARROWHEADS_JS, "  "))
         body = body.replace("__ROLES__", textwrap.indent(ROLES_JS, "  "))
+        body = body.replace("__ANCHORS__", textwrap.indent(ANCHORS_JS, "  "))
         body = body.replace("__CLASSES__", CLASSES if class_source else "")
         rows = attribute_rows(data, view.get("focus"))
         about_html = f'<p class="hint">{html.escape(about)}</p>' if about else ""

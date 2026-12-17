@@ -6,6 +6,7 @@ import { hashFor } from "./core/state.js";
 import { mermaidSource } from "./core/diagram.js";
 import { renderInfo } from "./components/panel.js";
 import { bindEdgeHover, bindBoxTips } from "./dom/svg.js";
+import { bindAnchors } from "./anchors.js";
 import { dropViolationHeads } from "./arrowheads.js";
 import { drawRoleLabels } from "./roles.js";
 import { $ } from "./dom/query.js";
@@ -50,6 +51,7 @@ async function render() {
     drawRoleLabels(svgEl, source);
     bindEdgeHover(svgEl, tips);
     bindBoxTips(svgEl);
+    bindAnchors(svgEl);
   } catch (err) {
     if (run === renderCount)
       $("graph").textContent = "Could not render this diagram: " + err.message;

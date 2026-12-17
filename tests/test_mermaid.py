@@ -654,6 +654,14 @@ def test_build_gives_every_static_page_the_script_that_draws_the_roles(tmp_path,
     assert "export " not in page.split('<script type="module">')[1]  # spliced as plain functions
 
 
+def test_build_gives_every_static_page_the_click_fallback_for_svg_anchors(tmp_path, example_data, example_style):
+    mermaid.build(example_data, example_style["mermaid"], tmp_path)
+    page = (tmp_path / "mermaid" / "checkout.html").read_text()
+    assert "function bindAnchors(svg)" in page
+    assert 'bindAnchors(el.querySelector("svg"));' in page
+    assert "__ANCHORS__" not in page
+
+
 # --- partnerships and shared kernels ---------------------------------------
 
 
