@@ -1229,6 +1229,11 @@ var eventSections = (item) => {
 
 // src/context_mapper/template/components/aggregates.js
 var members = (items) => items.map((m2) => m2.description ? `${m2.name} (${m2.description})` : m2.name).join(", ");
+var memberList = (items) => fe`<ul>
+    ${items.map(
+  (m2) => fe`<li>${m2.description ? `${m2.name} (${m2.description})` : m2.name}</li>`
+)}
+  </ul>`;
 var reference = (contextId, ref) => {
   if (ref.context === contextId) return ref.name;
   const link2 = fe`<a data-go="${ref.context}">${nameOf(ref.context)}</a>`;
@@ -1241,7 +1246,7 @@ var aggregateRows = (contextId, a2) => {
   const rows = [["Root", a2.root]];
   if (a2.entities.length) rows.push(["Entities", members(a2.entities)]);
   if (a2.valueObjects.length)
-    rows.push(["Value objects", members(a2.valueObjects)]);
+    rows.push(["Value objects", memberList(a2.valueObjects)]);
   if (a2.references.length)
     rows.push(["References", referenceList(contextId, a2.references)]);
   attributeEntries(a2).forEach(

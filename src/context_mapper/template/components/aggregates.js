@@ -13,6 +13,15 @@ const members = (items) =>
     .map((m) => (m.description ? `${m.name} (${m.description})` : m.name))
     .join(", ");
 
+// The same members as a list, one per line, for the panel's value objects.
+const memberList = (items) =>
+  html`<ul>
+    ${items.map(
+      (m) =>
+        html`<li>${m.description ? `${m.name} (${m.description})` : m.name}</li>`,
+    )}
+  </ul>`;
+
 // A reference to an aggregate: its name alone in the aggregate's own context,
 // else the other context, a link that focuses on it, and the name after a
 // slash — the way the model writes it. A context with the aggregate's own
@@ -36,7 +45,7 @@ export const aggregateRows = (contextId, a) => {
   const rows = [["Root", a.root]];
   if (a.entities.length) rows.push(["Entities", members(a.entities)]);
   if (a.valueObjects.length)
-    rows.push(["Value objects", members(a.valueObjects)]);
+    rows.push(["Value objects", memberList(a.valueObjects)]);
   if (a.references.length)
     rows.push(["References", referenceList(contextId, a.references)]);
   attributeEntries(a).forEach(({ label, value }) =>
